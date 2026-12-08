@@ -24,22 +24,22 @@ Every argument is named, so a command line is self-explanatory.
 Usage:
   # 10 jobs of 5000 events each, for 2 processes (20 condor jobs total)
   python run_condor_loop.py --backend delphes --procs jetclass1/HToBB,jetclass1/HToCC --njobs 10 \\
-      --nevents-per-job 5000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250
+      --nevents-per-job 5000 --output-path /path/to/output_test --batch-size 250
 
   # same, but targeting a jet count per job instead (see run_condor.py's own
   # --target-njets docs for the jets-per-event ratios this needs)
   python run_condor_loop.py --backend delphes --procs jetclass1/HToBB,jetclass1/HToCC --njobs 10 \\
-      --target-njets-per-job 150000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250
+      --target-njets-per-job 150000 --output-path /path/to/output_test --batch-size 250
 
   # both offline and HLT cards, no pileup
   python run_condor_loop.py --backend delphes --procs jetclass1/HToBB,jetclass1/HToCC --njobs 10 \\
-      --nevents-per-job 5000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250 \\
+      --nevents-per-job 5000 --output-path /path/to/output_test --batch-size 250 \\
       --backend-opts onlyFatJetNoPU,onlyFatJetHLTNoPU
 
   # a fullsim trial: one cluster per process, at most 200 of its jobs running at a time
   python run_condor_loop.py --backend fullsim --procs jetclass2/train_qcd --njobs 625 \\
       --nevents-per-job 320 --batch-size 80 --max-materialize 200 \\
-      --output-path /eos/user/l/llambrec/jetclass/output_fullsim_630k_trial
+      --output-path /path/to/output_fullsim_630k_trial
 '''
 
 import os

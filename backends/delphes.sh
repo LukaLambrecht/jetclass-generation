@@ -6,7 +6,8 @@
 
 BACKEND_DEFAULT_OPTS=onlyFatJet
 
-DELPHES_PATH=${DELPHES_PATH:-/eos/user/l/llambrec/jetclass/delphes}
+# DELPHES_PATH comes from the repository's config.sh, which run.sh sources before
+# this file.
 
 # Per-card reconstruction timeout, in seconds. DelphesHepMC2 is otherwise the one
 # unbounded step in the batch loop, and a hung run costs the whole job: run.sh

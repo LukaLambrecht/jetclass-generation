@@ -20,22 +20,22 @@ Usage:
 
 Example:
   # one card, offline reconstruction, no pileup
-  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 5000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250 --jobnum 0 --backend-opts onlyFatJetNoPU
+  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 5000 --output-path /path/to/output_test --batch-size 250 --jobnum 0 --backend-opts onlyFatJetNoPU
 
   # both offline and HLT reconstruction, no pileup
-  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 5000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250 --jobnum 0 --backend-opts onlyFatJetNoPU,onlyFatJetHLTNoPU
+  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 5000 --output-path /path/to/output_test --batch-size 250 --jobnum 0 --backend-opts onlyFatJetNoPU,onlyFatJetHLTNoPU
 
   # a one-off run, written to a separate output directory
-  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 100 --output-path /eos/user/l/llambrec/jetclass/output_timing_test --batch-size 100 --jobnum 0 --backend-opts onlyFatJetNoPU
+  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 100 --output-path /path/to/output_timing_test --batch-size 100 --jobnum 0 --backend-opts onlyFatJetNoPU
 
   # the same process through CMS full simulation - ~2 min/event, so a job is
   # sized in tens of events, not thousands
-  python run_condor.py --backend fullsim --proc jetclass1/HToBB --nevent 20 --output-path /eos/user/l/llambrec/jetclass/output_fullsim_test --batch-size 10 --jobnum 0
+  python run_condor.py --backend fullsim --proc jetclass1/HToBB --nevent 20 --output-path /path/to/output_fullsim_test --batch-size 10 --jobnum 0
 
   # target a number of jets instead of events: NEVENT is derived here from
   # --target-njets using the process' measured jets-per-event ratio (JETS_PER_EVENT
   # below - only the families that have one)
-  python run_condor.py --proc jetclass1/HToBB --target-njets 150000 --output-path /eos/user/l/llambrec/jetclass/output_test --batch-size 250 --jobnum 0 --delphes-cards onlyFatJetNoPU
+  python run_condor.py --proc jetclass1/HToBB --target-njets 150000 --output-path /path/to/output_test --batch-size 250 --jobnum 0 --delphes-cards onlyFatJetNoPU
 '''
 
 import os
@@ -265,10 +265,11 @@ if __name__=='__main__':
     parser.add_argument('--extra-env', default=None,
         help='comma-separated KEY=VALUE pairs, exported in the job before run.sh runs (e.g.'
              ' --extra-env MG5_PATH=/path/to/other/MG5,GRIDPACK_CACHE=/path/to/other/cache) -'
-             ' for one-off toolchain-comparison runs without editing run.sh itself; MG5_PATH'
-             ' is the only run.sh variable that actually reads an override this way (see its'
-             ' own comment), GRIDPACK_CACHE is read directly by gen_configs/'
-             ' run_gen_precompiled.sh/populate_gridpack_cache.sh, not run.sh')
+             ' for one-off toolchain-comparison runs without editing config.sh itself. Any'
+             ' variable config.sh assigns takes an override this way, since it only assigns'
+             ' what is not already set, and overriding MG5_PATH moves the LHAPDF and Pythia8'
+             ' paths derived from it along with it. GRIDPACK_CACHE is read by gen_configs/'
+             ' run_gen_precompiled.sh/populate_gridpack_cache.sh, not by run.sh')
     args = parser.parse_args()
 
     mem = args.mem if args.mem is not None else DEFAULT_MEM[args.backend]

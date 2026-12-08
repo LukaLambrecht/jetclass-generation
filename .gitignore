@@ -2,6 +2,8 @@
 **output_*
 *.png
 *.root
+
+# hlteff json files.
 hlteff/*.json
 testing/test-production-time/*.txt
 

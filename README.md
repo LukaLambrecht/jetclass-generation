@@ -24,8 +24,8 @@ Both write the same ntuple schema, so downstream code does not need to know whic
 
 ### Minimal examples
 ```bash
-./run.sh delphes jetclass2/train_qcd 1000 100 0
-./run.sh fullsim jetclass2/train_qcd 4 2 0        # ~2 min of CPU per event
+./run.sh delphes jetclass2/train_qcd 100 100 0
+./run.sh fullsim jetclass2/train_qcd 4 4 0
 
 python run_condor.py --backend delphes --proc jetclass2/train_qcd --nevent 1000 \
     --batch-size 100 --jobnum 0 --output-path <...>

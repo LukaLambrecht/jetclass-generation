@@ -37,6 +37,7 @@ Usage:
 import os
 import sys
 import argparse
+import subprocess
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobtools'))
 import condortools as ct
@@ -44,11 +45,24 @@ import condortools as ct
 THISDIR = os.path.dirname(os.path.abspath(__file__))
 GENCFG_PATH = os.path.join(THISDIR, 'gen_configs')
 JETCLASS1_DIR = os.path.join(GENCFG_PATH, 'jetclass1')
+CONFIG_FILE = os.path.join(THISDIR, 'config.sh')
 
-# Same defaults as run.sh, so this populates the cache the generation jobs
-# actually read from unless overridden.
-DEFAULT_MG5_PATH = '/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2'
-DEFAULT_GRIDPACK_CACHE = '/eos/user/l/llambrec/jetclass/gridpack_cache'
+
+def read_config(*names):
+    '''
+    Read the named variables out of config.sh, the one place installation paths
+    are defined, so this populates the cache the generation jobs actually use.
+
+    config.sh is shell, so it is sourced by bash rather than parsed here. That
+    keeps its "${VAR:-default}" semantics - and hence an environment override -
+    identical to what run.sh sees.
+    '''
+    if not os.path.exists(CONFIG_FILE):
+        raise Exception('{} not found - it holds the installation paths'.format(CONFIG_FILE))
+    script = '. "{}" && printf "%s\\n" {}'.format(
+        CONFIG_FILE, ' '.join('"${}"'.format('{%s}' % name) for name in names))
+    out = subprocess.check_output(['bash', '-c', script], universal_newlines=True)
+    return out.split('\n')[:len(names)]
 
 
 def normalize_proc(proc):
@@ -79,17 +93,19 @@ def gridpack_name_for_proc(proc):
 
 if __name__ == '__main__':
 
+    default_gridpack_cache, default_mg5_path = read_config('GRIDPACK_CACHE', 'MG5_PATH')
+
     parser = argparse.ArgumentParser(
         description='Pre-populate the gridpack cache for one or more jetclass1 processes, without generating events.',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument('procs', nargs='+',
         help='process names to download the gridpack for, e.g. HToGG HToWW2Q1L TTBar'
              ' (bare name, jetclass1/<name>, or jetclass1/<name>/precompiled all accepted)')
-    parser.add_argument('-o', '--output-dir', default=DEFAULT_GRIDPACK_CACHE,
+    parser.add_argument('-o', '--output-dir', default=default_gridpack_cache,
         help='gridpack cache directory to populate (GRIDPACK_CACHE) - should match'
              ' the one run.sh/run_gen_precompiled.sh actually use, so the generation'
              ' jobs find what got downloaded here instead of re-downloading it')
-    parser.add_argument('--mg5-path', default=DEFAULT_MG5_PATH,
+    parser.add_argument('--mg5-path', default=default_mg5_path,
         help='MG5_PATH used to patch the gridpack\'s hardcoded install path (same role as in run.sh)')
     parser.add_argument('--condor-dir', default='condor_jobs',
         help='directory to write condor submission files into (default: condor_jobs, same as run_condor.py)')

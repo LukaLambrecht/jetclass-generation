@@ -3,46 +3,63 @@
 # Generate a jetclass dataset: event generation followed by detector simulation
 # and ntupling by one of two interchangeable backends.
 #
+# Note: see run_condor.py and similar callers for example usage.
+#
+# How to run:
 #   ./run.sh <backend> <proc> <nevent> <nevent_gen> <jobnum> [<backend_opts>] [<output_path>] [<keep_intermediate>]
 #
-# BACKEND       delphes (fast parameterised simulation) or fullsim (CMS full
-#               simulation + reconstruction + HLT in CMSSW). Both write the same
-#               ntuple schema, so downstream scripts need not know which ran.
-# PROC          process config under gen_configs/, e.g. jetclass2/train_qcd
-# NEVENT        total number of events for this job
-# NEVENT_GEN    events per batch; NEVENT/NEVENT_GEN batches run, each its own
-#               generation + reconstruction, merged at the end
-# JOBNUM        job number, used for the output file name
-# BACKEND_OPTS  backend-specific; defaults to the backend's own default.
-#               delphes: comma-separated Delphes cards, where an entry may be an
-#               offline+HLT pair joined by "+" to produce one jet-matched ntuple.
-#               fullsim: "offline+hlt" or "offline".
-# OUTPUT_PATH   output directory, in place of the default below
-# KEEP_INTERMEDIATE  also copy the backend's intermediate detector files, not
-#               just the ntuples (default false)
+# Arguments:
+# - BACKEND       delphes (fast parameterised simulation) or fullsim (CMS full
+#                 simulation + reconstruction + HLT in CMSSW). Both write the same
+#                 ntuple schema, so downstream scripts need not know which ran.
+# - PROC          process config under gen_configs/, e.g. jetclass2/train_qcd
+# - NEVENT        total number of events for this job
+# - NEVENT_GEN    events per batch; NEVENT/NEVENT_GEN batches run, each its own
+#                 generation + reconstruction, merged at the end
+# - JOBNUM        job number, used for the output file name
+# - BACKEND_OPTS  backend-specific; defaults to the backend's own default.
+#                 delphes: comma-separated Delphes cards, where an entry may be an
+#                 offline+HLT pair joined by "+" to produce one jet-matched ntuple.
+#                 fullsim: "offline+hlt" or "offline".
+# - OUTPUT_PATH   output directory, in place of the default below
+# - KEEP_INTERMEDIATE  also copy the backend's intermediate detector files, not
+#                 just the ntuples (default false)
 BACKEND=${1:?usage: run.sh <backend> <proc> <nevent> <nevent_gen> <jobnum> [opts] [output_path] [keep_intermediate]}
 PROC=$2
 NEVENT=$3
 NEVENT_GEN=$4
 JOBNUM=$5
 
+# Get root repository directory (regardless of working directory).
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-# The backend supplies BACKEND_DEFAULT_OPTS and the functions backend_setup /
-# backend_run_batch <i> / backend_intermediate_merge <i> / backend_finalize.
+# Read the installation-dependent paths.
+CONFIG_FILE=$REPO_DIR/config.sh
+if [ ! -f "$CONFIG_FILE" ]; then
+    echo "ERROR: $CONFIG_FILE not found - it holds every installation path this script needs" >&2
+    exit 1
+fi
+source "$CONFIG_FILE"
+
+# Find the backend script based on the provided argument.
+# Note: the backend script is supposed to supply BACKEND_DEFAULT_OPTS
+#       and the functions backend_setup, backend_run_batch,
+#       backend_intermediate_merge, and backend_finalize.
 BACKEND_FILE=$REPO_DIR/backends/$BACKEND.sh
 if [ ! -f "$BACKEND_FILE" ]; then
     echo "ERROR: unknown backend '$BACKEND' - expected one of: $(cd "$REPO_DIR/backends" && ls *.sh | sed 's/\.sh$//' | tr '\n' ' ')" >&2
     exit 1
 fi
-# No-op hook defined before sourcing, so a backend that defines its own wins and
-# one with nothing to do between batches need not define it at all.
+
+# Define dummy functions before sourcing
+# (used as fallback when the backend does not define it).
 backend_intermediate_merge() { :; }
 
+# Source the backend script.
 source "$BACKEND_FILE"
 
-# How this process produces generator-level events, from what its gen_configs/
-# directory contains:
+# Define how this process produces generator-level events,
+# depending on what its gen_configs directory contains:
 #   hepmc           a standalone MG5_aMC+Pythia8 run writes events.hepmc, which
 #                   the backend reconstructs. Works for either backend.
 #   cmssw_fragment  the directory holds a fragment.py that CMSSW runs itself in
@@ -53,48 +70,38 @@ else
     PROC_KIND=hepmc
 fi
 
+# Set other arguments (from command line, with hard-coded defaults).
 BACKEND_OPTS=${6:-$BACKEND_DEFAULT_OPTS}
-OUTPUT_PATH=${7:-/eos/user/l/llambrec/jetclass/output_test}
+OUTPUT_PATH=${7:-$DEFAULT_OUTPUT_PATH}
 KEEP_INTERMEDIATE=${8:-false}
 
 # Setup environment
 
 # ============ basic configuration ============
-# MG5_PATH honours a pre-set value, so a caller can point a one-off run at a
-# different MG5 install. DELPHES_PATH deliberately cannot be overridden: only the
-# generation toolchain is varied that way, never the simulation.
-MG5_PATH=${MG5_PATH:-/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2}
-DELPHES_PATH=/eos/user/l/llambrec/jetclass/delphes
+# MG5_PATH and DELPHES_PATH come from config.sh, sourced above.
 
-## some env variables are required by the softwares
-# Exported, not shell-local, because the generation tools' own child processes
-# need them.
-export LHAPDFCONFIG=/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2/bin/HEPTools/lhapdf6_py3/share/LHAPDF/lhapdf.conf
-export LHAPDF_DATA_PATH=/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2/bin/HEPTools/lhapdf6_py3/share/LHAPDF
-export PYTHIA8DATA=/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2/bin/HEPTools/pythia8/share/Pythia8/xmldoc
-# MG5 resolves an explicit `lhaid` through its *python* LHAPDF interface, which
+# Export the paths downstream processes read out of the environment.
+export LHAPDFCONFIG LHAPDF_DATA_PATH PYTHIA8DATA
+# MG5 resolves an explicit `lhaid` through its python LHAPDF interface, which
 # needs the extension module on PYTHONPATH and libLHAPDF.so on LD_LIBRARY_PATH.
 # Without both, MG5 only warns and silently falls back to the default PDF set
 # bundled in its generated proc/lib/PDFsets/, not the requested one.
-export PYTHONPATH=/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2/bin/HEPTools/lhapdf6_py3/lib64/python3.9/site-packages:$PYTHONPATH
-export LD_LIBRARY_PATH=/eos/user/l/llambrec/jetclass/MG5_aMC_v3_7_2/bin/HEPTools/lhapdf6_py3/lib:$LD_LIBRARY_PATH
+export PYTHONPATH=$LHAPDF_PYTHON_PATH:$PYTHONPATH
+export LD_LIBRARY_PATH=$LHAPDF_LIB_PATH:$LD_LIBRARY_PATH
 
-## fixed configuration
+# Set path to generator configurations
 GENCFG_PATH=$REPO_DIR/gen_configs
 
-# Per-batch generation timeout and retry count, in seconds. Pythia8's shower can
-# hang indefinitely on some kinematic regimes; a healthy batch takes ~1 minute,
-# so 900 s leaves room for a slow-but-real batch while bounding a hung one.
+# Per-batch generation timeout and retry count, in seconds.
+# (Pythia8's shower can hang indefinitely on some kinematic regimes).
 GEN_TIMEOUT_SEC=${GEN_TIMEOUT_SEC:-900}
 GEN_MAX_ATTEMPTS=${GEN_MAX_ATTEMPTS:-5}
 
 # Run ./run_gen.sh (cwd: proc_base) under the timeout and retry policy above.
-# Each retry re-invokes run_gen.sh, which re-samples a fresh random parameter
-# draw, so a retry is a real second chance rather than the same hang again.
+# Each retry re-invokes run_gen.sh, which re-samples a fresh random parameter draw.
 # `setsid` puts the attempt in its own process group so a timeout can SIGKILL
 # the whole generation tree, scoped to this group and nothing else on the node.
-# Returns nonzero once the attempts are exhausted; the caller tolerates a batch
-# that produced no events.
+# Returns nonzero once the attempts are exhausted.
 run_gen_with_timeout() {
     local nevent_gen=$1 attempt rc
     for ((attempt=1; attempt<=GEN_MAX_ATTEMPTS; attempt++)); do
@@ -107,16 +114,15 @@ run_gen_with_timeout() {
         if [ $rc -eq 0 ]; then
             return 0
         fi
-        echo "WARNING: run_gen.sh attempt $attempt/$GEN_MAX_ATTEMPTS failed or timed out (rc=$rc, limit ${GEN_TIMEOUT_SEC}s) - retrying with a fresh random draw" >&2
+        echo "WARNING: run_gen.sh attempt $attempt/$GEN_MAX_ATTEMPTS failed or timed out (rc=$rc, limit ${GEN_TIMEOUT_SEC}s) - retrying." >&2
     done
-    echo "ERROR: run_gen.sh failed $GEN_MAX_ATTEMPTS times in a row - giving up on this batch (events.hepmc likely missing/stale; the batch's events_delphes.root simply won't be produced, see caller)" >&2
+    echo "ERROR: run_gen.sh failed $GEN_MAX_ATTEMPTS times in a row - giving up on this batch." >&2
     return 1
 }
+
 # Stall watchdog for the batch loop, in seconds. The timeouts above can only kill
 # a process that is killable; one blocked on an EOS read ignores even SIGKILL, so
-# `timeout` never returns. Every legitimate step between heartbeats is bounded by
-# those timeouts, so a long silence means something is stuck beyond them and the
-# job should fail now rather than hold its slot for the full wall time.
+# `timeout` never returns.
 STALL_TIMEOUT_SEC=${STALL_TIMEOUT_SEC:-1800}
 STALL_POLL_SEC=${STALL_POLL_SEC:-60}
 
@@ -135,7 +141,7 @@ start_stall_watchdog() {
         while sleep $STALL_POLL_SEC; do
             local age=$(( $(date +%s) - $(stat -c %Y "$HEARTBEAT_FILE" 2>/dev/null || echo 0) ))
             if [ $age -gt $STALL_TIMEOUT_SEC ]; then
-                echo "ERROR: no progress for ${age}s (limit STALL_TIMEOUT_SEC=${STALL_TIMEOUT_SEC}s) - something is stuck beyond what the per-step timeouts can kill (most likely a read from EOS); aborting the job" >&2
+                echo "ERROR: no progress for ${age}s (limit STALL_TIMEOUT_SEC=${STALL_TIMEOUT_SEC}s) - something is stuck beyond the per-step timeouts (most likely a read from EOS); aborting the job." >&2
                 kill -TERM $main_pid 2>/dev/null
                 sleep 10
                 kill -KILL $main_pid 2>/dev/null

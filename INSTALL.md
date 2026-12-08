@@ -108,22 +108,22 @@ pileup file where the Delphes card expects it (the card sets `PileUpFile MinBias
 If the real symlink lives anywhere other than directly under `$DELPHES_PATH`, that `ln -s` creates
 a dangling symlink and Delphes fails with an I/O error trying to open the pileup file.
 
-## 6. Configure run.sh
+## 6. Configure the installation paths
 
-Open `run.sh` and set the paths it expects:
+Every installation-dependent path lives in [`config.sh`](config.sh). `run.sh` sources it,
+and `download_gridpack.py`, `backends/delphes.sh`, `gen_configs/run_gen_precompiled.sh` and
+`gen_configs/populate_gridpack_cache.sh` read it too.
 
 ```bash
-less run.sh   # inspect before running — confirm variable names/paths
+less config.sh   # inspect before running — confirm variable names/paths
 ```
 
-```
-MG5_PATH=<path to your MG5_aMC install>
-DELPHES_PATH=<path to your Delphes install>
-OUTPUT_PATH=<where output ROOT files should go>
+Nothing in the file is assigned if it is already set, so an environment variable overrides
+it without the need to edit any file.
+For example:
 
-LHAPDFCONFIG=$MG5_PATH/HEPTools/lhapdf6_py3/share/LHAPDF/lhapdf.conf
-LHAPDF_DATA_PATH=$MG5_PATH/HEPTools/lhapdf6_py3/share/LHAPDF
-PYTHIA8DATA=$MG5_PATH/HEPTools/pythia8/share/Pythia8/xmldoc
+```bash
+MG5_PATH=/my/own/mg5 ./run.sh delphes jetclass2/train_qcd 10 10 0
 ```
 
 ## 7. Run a test job
@@ -249,12 +249,13 @@ cat HEPTools/MG5aMC_PY8_interface/PYTHIA8_VERSION_ON_INSTALL   # should read 8.3
 
 ### 10.4. Point the generation pipeline at the new install
 
-`run.sh`'s `MG5_PATH` can be a pre-set environment variable, so the new
-install can be used without editing the file:
+`MG5_PATH` can be pre-set in the environment, so the new install can be used without
+editing `config.sh`. The LHAPDF and Pythia8 paths are derived from it, so they move along
+with it:
 
 ```bash
 MG5_PATH=/path/to/MG5_aMC_v3_1_1 GRIDPACK_CACHE=/path/to/a/SEPARATE/gridpack/cache \
-    ./run.sh jetclass1/TTBarLep/precompiled 1000 1000 999 JetClassI /path/to/test_output false
+    ./run.sh delphes jetclass1/TTBarLep/precompiled 1000 1000 999 JetClassI /path/to/test_output false
 ```
 
 `GRIDPACK_CACHE` must point at a separate cache directory from the main one -

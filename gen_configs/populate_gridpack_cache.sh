@@ -23,7 +23,9 @@ if [ -z "$MG5_PATH" ]; then
     exit 1
 fi
 
-GRIDPACK_CACHE=${GRIDPACK_CACHE:-/eos/user/l/llambrec/jetclass/gridpack_cache}
+# GRIDPACK_CACHE, if the caller did not pass one, from the repository's config.sh.
+# Sourced after the check above, so a missing MG5_PATH is still an error here.
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config.sh"
 CACHED_PROC=$GRIDPACK_CACHE/$GRIDPACK_NAME/proc
 
 if [ -d "$CACHED_PROC" ]; then

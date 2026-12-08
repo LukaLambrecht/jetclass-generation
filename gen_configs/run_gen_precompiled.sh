@@ -37,8 +37,9 @@ fi
 
 
 # Persistent shared cache of extracted and patched gridpacks, populated by
-# whichever job needs an entry first and reused by every later one.
-GRIDPACK_CACHE=${GRIDPACK_CACHE:-/eos/user/l/llambrec/jetclass/gridpack_cache}
+# whichever job needs an entry first and reused by every later one. Its path, if
+# run.sh did not export one, comes from the repository's config.sh.
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config.sh"
 CACHED_PROC=$GRIDPACK_CACHE/$GRIDPACK_NAME/proc
 
 # step1: populate this process' cache entry if it is not there yet. The same
