@@ -1,4 +1,5 @@
 #!/bin/bash
+
 # FullSim backend for run.sh: CMS full simulation, reconstruction and HLT in
 # CMSSW, from the same generated events the Delphes backend reconstructs and
 # writing the same ntuple schema.
@@ -20,22 +21,18 @@
 BACKEND_DEFAULT_OPTS=offline+hlt
 
 # All overridable, so this can be pointed at a local copy of any ingredient.
-#   the container image holding an SLC7 userland + CMSSW
+# The container image holding an SLC7 userland + CMSSW
 FULLSIM_CONTAINER=${FULLSIM_CONTAINER:-/cvmfs/unpacked.cern.ch/registry.hub.docker.com/cmsopendata/cmssw_10_6_30-slc7_amd64_gcc700:latest}
-#   the CMSSW release to use inside it
+# The CMSSW release to use inside it
 FULLSIM_CMSSW_DIR=${FULLSIM_CMSSW_DIR:-/cvmfs/cms.cern.ch/slc7_amd64_gcc700/cms/cmssw/CMSSW_10_6_30}
 FULLSIM_SCRAM_ARCH=${FULLSIM_SCRAM_ARCH:-slc7_amd64_gcc700}
-#   the open condition databases
+# The open condition databases
 FULLSIM_CONDDB=${FULLSIM_CONDDB:-/cvmfs/cms-opendata-conddb.cern.ch}
-#   directories to bind-mount into the container, beyond the work directory,
-#   which is added automatically. The repository is deliberately not mounted: it
-#   lives on EOS, and EOS reads from inside the container fail, so everything the
-#   container needs is copied into the work directory by backend_setup.
+# Directories to bind-mount into the container, beyond the work directory.
 FULLSIM_BINDS=${FULLSIM_BINDS:-/cvmfs}
 
-# Per-batch CMSSW timeout, in seconds. Same hang risk and same treatment as the
-# other steps: on a timeout the batch contributes no ntuple and the job carries
-# on. Generous, because a 10-event batch legitimately takes ~20 minutes.
+# Per-batch CMSSW timeout, in seconds. Same hang risk and same treatment as the other steps.
+# On a timeout, the batch contributes no ntuple and the job skips to the next batch.
 FULLSIM_TIMEOUT_SEC=${FULLSIM_TIMEOUT_SEC:-14400}
 
 # Run one stage of run_chain.sh inside the container, in its own process group so

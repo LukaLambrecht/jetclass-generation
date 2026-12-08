@@ -1,4 +1,5 @@
 #!/bin/bash
+
 # Delphes backend for run.sh: fast parameterised simulation, and the default.
 #
 # Implements the backend interface documented at the top of run.sh.
@@ -9,13 +10,8 @@ BACKEND_DEFAULT_OPTS=onlyFatJet
 # DELPHES_PATH comes from the repository's config.sh, which run.sh sources before
 # this file.
 
-# Per-card reconstruction timeout, in seconds. DelphesHepMC2 is otherwise the one
-# unbounded step in the batch loop, and a hung run costs the whole job: run.sh
-# copies to EOS only at the very end, so a wall-time kill produces no output at
-# all.
-#
-# A timed-out call is not retried, and the script skips to the next batch
-# (same behaviour as for other Delphes errors or a failed generation step).
+# Per-card reconstruction timeout, in seconds.
+# A timed-out call is not retried, and the script skips to the next batch.
 DELPHES_TIMEOUT_SEC=${DELPHES_TIMEOUT_SEC:-900}
 
 # Run DelphesHepMC2 under the timeout above, in its own process group so the
@@ -53,9 +49,9 @@ card_file_for_name() {
 
 # Resolve and validate the requested cards before any work is done.
 backend_setup() {
-    # A CMSSW GEN fragment never produces an events.hepmc, which is the only
-    # input Delphes can read here. Refused loudly, rather than reaching
-    # DelphesHepMC2 with no input and "succeeding" with an empty ntuple.
+
+    # A CMSSW GEN fragment never produces an events.hepmc,
+    # which is the only input Delphes can read here.
     if [ "$PROC_KIND" = "cmssw_fragment" ]; then
         echo "ERROR: process '$PROC' is a CMSSW GEN fragment (gen_configs/$PROC/fragment.py)," >&2
         echo "       which only the fullsim backend can generate. Use: run.sh fullsim $PROC ..." >&2

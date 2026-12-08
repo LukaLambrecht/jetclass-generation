@@ -3,8 +3,8 @@
 '''
 Submit a run.sh generation+reconstruction job to HTCondor.
 
-A thin wrapper: every argument is named, so a command line is self-explanatory,
-and each maps onto one of run.sh's positional arguments and is forwarded
+Note: this is just a thin wrapper around run.sh.
+Every argument maps onto one of run.sh's positional arguments and is forwarded
 unchanged. The exception is NEVENT, given as exactly one of --nevent (an event
 count) or --target-njets (a jet count, translated to NEVENT here).
 
@@ -12,8 +12,7 @@ Two unrelated "output directories" are involved:
   - --output-path (required): where the job's own ntuple_*.root are written,
     i.e. run.sh's OUTPUT_PATH.
   - -o/--outputdir (default "condor_jobs"): where this script writes the condor
-    submission files for the job. It matches the .gitignore "condor_*" pattern,
-    so job output stays out of git.
+    submission files for the job.
 
 Usage:
   python run_condor.py --backend BACKEND --proc PROC (--nevent NEVENT | --target-njets NJETS) --output-path OUTPUT_PATH --batch-size BATCH_SIZE --jobnum JOBNUM [--backend-opts OPTS]
@@ -25,16 +24,11 @@ Example:
   # both offline and HLT reconstruction, no pileup
   python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 5000 --output-path /path/to/output_test --batch-size 250 --jobnum 0 --backend-opts onlyFatJetNoPU,onlyFatJetHLTNoPU
 
-  # a one-off run, written to a separate output directory
-  python run_condor.py --backend delphes --proc jetclass1/HToBB --nevent 100 --output-path /path/to/output_timing_test --batch-size 100 --jobnum 0 --backend-opts onlyFatJetNoPU
-
-  # the same process through CMS full simulation - ~2 min/event, so a job is
-  # sized in tens of events, not thousands
+  # the same process through CMS full simulation
   python run_condor.py --backend fullsim --proc jetclass1/HToBB --nevent 20 --output-path /path/to/output_fullsim_test --batch-size 10 --jobnum 0
 
-  # target a number of jets instead of events: NEVENT is derived here from
-  # --target-njets using the process' measured jets-per-event ratio (JETS_PER_EVENT
-  # below - only the families that have one)
+  # target a number of jets instead of events
+  # (note: may need to be rederived for other processes!)
   python run_condor.py --proc jetclass1/HToBB --target-njets 150000 --output-path /path/to/output_test --batch-size 250 --jobnum 0 --delphes-cards onlyFatJetNoPU
 '''
 
@@ -46,12 +40,12 @@ sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'jobtoo
 import condortools as ct
 
 THISDIR = os.path.dirname(os.path.abspath(__file__))
+
 # Measured jets per generated event, by gen_configs family and then by process, used to
 # translate a target jet count into NEVENT (see --target-njets).
 #
 # A family mapped to None has no measured table yet, and --target-njets raises
-# NotImplementedError for it rather than guessing. To add one, fit the ratios from a
-# timing scan (testing/test-production-time/plot_njets.py) and fill in the dict.
+# NotImplementedError for it.
 JETS_PER_EVENT = {
     'jetclass1': {
         'HToBB':       1.0,
@@ -66,10 +60,9 @@ JETS_PER_EVENT = {
         'ZToQQ':       1.0,
     },
     'jetclass2': None,
-    # yields are known per pThat bin (see gen_configs/jetclass2sb/README.md) but have
-    # not been collected into a table here
     'jetclass2sb': None,
 }
+
 # Each backend's own default BACKEND_OPTS, mirrored here because the backends are
 # shell files with nothing importable. Needed only so OUTPUT_PATH still lands in
 # the right positional slot for run.sh when --backend-opts is omitted. Keep in
@@ -79,6 +72,7 @@ RUNSH_DEFAULT_OPTS = {
     'delphes': 'onlyFatJet',
     'fullsim': 'offline+hlt',
 }
+
 # Requested memory per backend. A fullsim job runs the full HLT menu and RECO,
 # which peak at ~3 GB, and is simply killed by condor at the delphes default.
 DEFAULT_MEM = {

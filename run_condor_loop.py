@@ -6,20 +6,14 @@ submits a single job for a single process; this is the loop around it.
 
 NEVENT (or the target jet count, via --target-njets-per-job) is PER JOB, not
 split across jobs: each of the --njobs jobs independently generates that many
-events. JOBNUM runs from --jobnum-base to --jobnum-base+njobs-1 per process,
-reused across processes rather than globally unique, since each process already
-gets its own output subdirectory.
+events. JOBNUM runs from --jobnum-base to --jobnum-base+njobs-1 per process.
 
 As in run_condor.py, --output-path (the jobs' ntuple_*.root) and -o/--outputdir
 (this script's condor submission files) are two different directories.
 
-By default all the jobs of one process go into one condor cluster, which is
-tidier for the queue and is what lets --max-materialize throttle how many run at
-a time. With --job-per-cluster each job is instead its own cluster, submitted
-through a separate run_condor.py call; that is the only mode in which
---target-njets-per-job is translated by run_condor.py rather than here.
-
-Every argument is named, so a command line is self-explanatory.
+By default all the jobs of one process go into one condor cluster.
+With --job-per-cluster each job is instead its own cluster, submitted
+through a separate run_condor.py call.
 
 Usage:
   # 10 jobs of 5000 events each, for 2 processes (20 condor jobs total)

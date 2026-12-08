@@ -1,4 +1,5 @@
 #!/bin/bash
+
 # The CMSSW side of the fullsim backend. Runs inside the container, launched by
 # backends/fullsim.sh, and sets up the CMSSW environment itself, so it can also be
 # run by hand for debugging.

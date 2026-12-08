@@ -223,38 +223,35 @@ esac
 # =============================================
 
 # Create the workdir on the worker node's local scratch disk, not on EOS. All the
-# heavy per-job I/O happens here and only the final output files are copied out,
-# because EOS charges a network round trip per file operation and many concurrent
-# jobs doing that for every intermediate file is enough to stall them all.
-# _CONDOR_SCRATCH_DIR is HTCondor's per-job scratch, cleaned up on exit; the
-# fallback covers a non-condor run.
+# heavy per-job I/O happens here and only the final output files are copied out.
 SCRATCH_BASE=${_CONDOR_SCRATCH_DIR:-${TMPDIR:-/tmp}}
 RANDSTR=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 10; echo)
 WORKDIR=$SCRATCH_BASE/workdir_$(date +%y%m%d-%H%M%S)_${RANDSTR}_$(echo "$PROC" | sed 's/\//_/g')_$JOBNUM
 mkdir -p $WORKDIR
-# Clean up on any exit, not just the success path, so a failed run leaves nothing
-# behind. Condor would tear down its own scratch anyway; this also covers a local
-# run.
+# Clean up on any exit, regardless of how the job exited.
 trap 'stop_stall_watchdog; rm -rf "$WORKDIR"' EXIT
 
 cd $WORKDIR
 
-# Backend preparation, after the workdir exists and has been entered, since a
-# backend may want to put things in it.
+# Run the backend preparation.
+# Note: must be done after the workdir exists and has been entered,
+# since a backend may want to put things in it.
 backend_setup
 
-# split into batches of NEVENT_GEN
+# Split into batches of NEVENT_GEN
 nbatch=$((NEVENT / NEVENT_GEN))
 
-# armed for the batch loop only
+# Start the watch dog (for the batch loop only).
 start_stall_watchdog
 
+# Loop over batches
 for ((i=0; i<nbatch; i++)); do
 
     echo "Batch: $i"
     heartbeat
-
     cd $WORKDIR
+
+    # Special case of using a CMSSW fragment
     if [ "$PROC_KIND" = "cmssw_fragment" ]; then
         # Nothing to generate: CMSSW does it in its own GEN step from the
         # process' fragment.py. Straight to the backend.
@@ -263,15 +260,11 @@ for ((i=0; i<nbatch; i++)); do
         continue
     fi
 
-    # copy genpack if not exist
+    # Copy genpack if it does not exist
     if [ ! -d "proc_base" ]; then
         mkdir proc_base
         # Retry and verify, for the same reason as copy_to_eos but in the other
-        # direction: a read from the EOS mount can fail mid-copy, and an
-        # unchecked failure here leaves run_gen.sh missing, so every batch
-        # generates nothing while the job still exits 0 with an empty ntuple.
-        # The check is "at least one file landed" rather than cp's exit code,
-        # since a partially failed `cp -r` can still exit 0.
+        # direction: a read from the EOS mount can fail mid-copy.
         for attempt in 1 2 3 4 5; do
             cp -r $GENCFG_PATH/$PROC/* proc_base/
             if [ -n "$(ls -A proc_base 2>/dev/null)" ]; then
@@ -284,7 +277,7 @@ for ((i=0; i<nbatch; i++)); do
             echo "ERROR: giving up copying gen_configs/$PROC into proc_base after 5 attempts - proc_base is empty" >&2
             exit 1
         fi
-        # if genpack does not have a run_gen.sh, use the default
+        # If the genpack does not have a run_gen.sh, use the default.
         if [ ! -f "proc_base/run_gen.sh" ]; then
             for attempt in 1 2 3 4 5; do
                 cp $GENCFG_PATH/run_gen_default.sh proc_base/run_gen.sh
@@ -302,19 +295,18 @@ for ((i=0; i<nbatch; i++)); do
     fi
     heartbeat
     cd $WORKDIR/proc_base
+    # (end of copying genpack)
 
-    # Generate this batch's events once; the backend may reconstruct them with
-    # several detector configurations.
+    # Generate this batch's events.
     rm -f events.hepmc
     run_gen_with_timeout $NEVENT_GEN
 
-    # hand the batch to the backend, with cwd = $WORKDIR/proc_base and this
-    # batch's events.hepmc in it
+    # Hand the batch to the backend.
     backend_run_batch $i
-
     backend_intermediate_merge $i
 
 done
+# (end of loop over batches)
 
 stop_stall_watchdog
 
